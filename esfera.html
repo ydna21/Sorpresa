@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<html lang="es"><!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -122,7 +123,8 @@ const CONFIG = {
   etiquetaDias: 'Llevamos',
   carpeta: 'fotos',                // carpeta de las fotos: fotos/foto1.jpg, fotos/foto2.jpg, ...
   prefijo: 'foto',
-  maxFotos: 40,
+  maxFotos: 300,                   // hasta qué número buscará (puedes seguir subiendo fotos: foto41, foto42 ...)
+  fotosPorVisita: 14,              // cuántas fotos aparecen cada vez que abre la esfera (siempre distintas)
   musica: '',                      // opcional: ruta de un mp3 (ej. 'videos/musica.mp3'). Si lo dejas vacío suena una cajita de música generada
   cartaTitulo: 'Mi mundo eres tú 💛',
   carta: [
@@ -326,19 +328,46 @@ function nieve(dt, t) {
 
 /* ================= FOTOS COMO LUCIÉRNAGAS ================= */
 const EXT = ['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG'], fotos = []; let extOk = null, fotosListas = false;
+const urlDe = (n, ex) => `${CONFIG.carpeta}/${CONFIG.prefijo}${n}.${ex}`;
+const mezclar = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function existeImg(n, lista) { // respaldo cuando el navegador no permite consultar archivos (por ejemplo abriendo el archivo directo)
+  return new Promise(res => { let i = 0; (function p() { if (i >= lista.length) return res(null); const ex = lista[i++], im = new Image(); im.onload = () => { extOk = ex; res(ex); }; im.onerror = p; im.src = urlDe(n, ex); })(); });
+}
+async function existe(n, completo) { // ¿existe la foto n? (consulta liviana, sin descargarla)
+  const lista = completo || !extOk ? EXT : [extOk];
+  for (const ex of lista) { try { const r = await fetch(urlDe(n, ex), { method: 'HEAD' }); if (r.ok) { extOk = ex; return ex; } } catch (e) { return existeImg(n, lista); } }
+  return null;
+}
+const cerca = async (n, completo) => (await Promise.all([0, 1, 2].map(k => existe(n + k, completo)))).some(Boolean); // tolera 2 números vacíos seguidos
+async function detectarTotal() { // encuentra el número más alto sin revisar una por una
+  if (!(await cerca(1, true))) return 0;
+  let lo = 1, hi = 2; while (hi <= CONFIG.maxFotos && await cerca(hi)) { lo = hi; hi *= 2; }
+  hi = Math.min(hi, CONFIG.maxFotos + 1); while (hi - lo > 3) { const mid = (lo + hi) >> 1; if (await cerca(mid)) lo = mid; else hi = mid; }
+  let max = lo; for (let n = lo + 1; n <= Math.min(hi + 2, CONFIG.maxFotos); n++) if (await existe(n, true)) max = n; return max;
+}
 function cargarImagen(n) {
   return new Promise(res => {
     const lista = extOk ? [extOk, ...EXT.filter(e => e !== extOk)] : EXT; let i = 0;
-    (function probar() { if (i >= lista.length) return res(null); const ex = lista[i++], im = new Image(); im.onload = () => { extOk = ex; res({ im, url: im.src }); }; im.onerror = probar; im.src = `${CONFIG.carpeta}/${CONFIG.prefijo}${n}.${ex}`; })();
+    (function probar() { if (i >= lista.length) return res(null); const ex = lista[i++], im = new Image(); im.onload = () => { extOk = ex; res({ im, url: im.src }); }; im.onerror = probar; im.src = urlDe(n, ex); })();
   });
 }
 async function cargarFotos() {
-  let faltan = 0;
-  for (let n = 1; n <= CONFIG.maxFotos && faltan < 3; n++) {
-    const r = await cargarImagen(n); if (!r) { faltan++; continue; } faltan = 0; const im = r.im;
-    const k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; fotos.push({ tex: t, aspect: im.width / im.height, url: r.url });
+  const total = await detectarTotal(); if (!total) { fotosListas = true; return; }
+  const K = cel ? Math.min(CONFIG.fotosPorVisita, 12) : CONFIG.fotosPorVisita;
+  // Recuerda cuáles ya se mostraron para no repetir hasta haber visto todas
+  let vistas = []; try { vistas = JSON.parse(localStorage.getItem('esferaVistas') || '[]'); } catch (e) {}
+  const nuevas = [], viejas = []; for (let n = 1; n <= total; n++) (vistas.includes(n) ? viejas : nuevas).push(n);
+  let orden = mezclar(nuevas); if (orden.length < K) { orden = orden.concat(mezclar(viejas)); vistas = []; }
+  const elegidas = [];
+  for (let i = 0; i < orden.length && elegidas.length < K; i += 4) {
+    const lote = orden.slice(i, i + Math.min(4, K - elegidas.length)), rs = await Promise.all(lote.map(cargarImagen));
+    rs.forEach((r, j) => {
+      if (!r) return; const im = r.im, k = Math.min(1, 640 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
+      fotos.push({ tex: t, aspect: im.width / im.height, url: r.url }); elegidas.push(lote[j]);
+    });
   }
+  try { localStorage.setItem('esferaVistas', JSON.stringify([...vistas, ...elegidas])); } catch (e) {}
   fotosListas = true;
 }
 function placeholder() {
@@ -434,7 +463,7 @@ $('btnEntrar').addEventListener('click', async () => {
   try { if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') await DeviceMotionEvent.requestPermission(); } catch (e) {} activarSensor();
   if (CONFIG.musica) { const a = new Audio(CONFIG.musica); a.loop = true; a.volume = 0; a.play().then(() => { musicaArch = a; sinteti = false; const f = setInterval(() => { a.volume = Math.min(.85, a.volume + .03); if (a.volume >= .85) clearInterval(f); }, 120); }).catch(() => {}); }
   if (CONFIG.fechaInicio) { const d = Math.floor((Date.now() - new Date(CONFIG.fechaInicio + 'T00:00:00')) / 864e5); if (d >= 0) $('dias').textContent = `${CONFIG.etiquetaDias} ${d.toLocaleString('es')} días juntos 💛`; }
-  await Promise.race([cargarFotos(), new Promise(r => setTimeout(r, 6000))]); crearOrbes();
+  await Promise.race([cargarFotos(), new Promise(r => setTimeout(r, 10000))]); crearOrbes();
   empezado = true; $('titulo').classList.add('on'); $('botones').classList.add('on'); $('magia').classList.add('on');
   setTimeout(() => { energia = .9; sonAgitar(.6); }, 900); // una primera nevada para mostrar la magia
   setTimeout(() => { const p = $('pista'); p.textContent = cel ? 'Agita tu celular o arrastra la esfera con fuerza ❄️' : 'Pulsa «Agitar», la barra espaciadora o arrastra la esfera con fuerza ❄️'; if (!contAgit) p.classList.add('on'); }, 4500);
