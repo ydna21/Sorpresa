@@ -168,6 +168,86 @@ p{margin:0;font-size:clamp(1rem,4vw,1.2rem);line-height:1.65;color:var(--rojo-su
       transform: scale(1.03);
     }
   }
+
+  /* =========================================================
+     BOTONES NUEVOS: Esfera de Nieve (blanco) y Nuestro Árbol (verde)
+     Primero aparecen con "subir" (escalonados como los demás) y luego empieza su brillo
+     ========================================================= */
+  .btn-esfera, .btn-arbol {
+    position: relative; overflow: hidden; isolation: isolate; gap: .5em;
+  }
+  .btn-esfera::before, .btn-esfera::after,
+  .btn-arbol::before, .btn-arbol::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background-repeat: repeat;
+  }
+  .btn-esfera .ico, .btn-arbol .ico { display: inline-block; }
+
+  /* ❄️ Esfera de Nieve: blanco con nieve cayendo */
+  .btn-esfera {
+    background: rgba(255, 255, 255, 0.07);
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.45), inset 0 0 14px rgba(255, 255, 255, 0.14);
+    animation: subir .6s ease forwards, esferaRespira 3.4s ease-in-out infinite;
+    animation-delay: calc(var(--i,0) * 80ms), calc(var(--i,0) * 80ms + .6s);
+  }
+  .btn-esfera::before {   /* copos grandes y lentos */
+    background-image:
+      radial-gradient(2.2px 2.2px at 15% 20%, #fff, transparent 70%),
+      radial-gradient(1.8px 1.8px at 55% 55%, #fff, transparent 70%),
+      radial-gradient(2.2px 2.2px at 85% 80%, #fff, transparent 70%);
+    background-size: 110px 46px;
+    animation: nieveCae 3.6s linear infinite;
+  }
+  .btn-esfera::after {    /* copos pequeños y rápidos */
+    background-image:
+      radial-gradient(1.2px 1.2px at 30% 40%, #e6f3ff, transparent 70%),
+      radial-gradient(1.2px 1.2px at 70% 15%, #e6f3ff, transparent 70%),
+      radial-gradient(1.2px 1.2px at 90% 60%, #e6f3ff, transparent 70%);
+    background-size: 70px 34px;
+    animation: nieveCae 2.2s linear infinite;
+  }
+  .btn-esfera .ico { animation: copoGira 7s linear infinite; }
+  .btn-esfera:hover, .btn-esfera:active { text-shadow: none; }
+
+  /* 🌳 Nuestro Árbol: verde con pétalos dorados y rosados */
+  .btn-arbol {
+    background: rgba(124, 227, 139, 0.07);
+    text-shadow: 0 0 10px rgba(124, 227, 139, 0.8);
+    box-shadow: 0 0 16px rgba(124, 227, 139, 0.45), inset 0 0 14px rgba(124, 227, 139, 0.12);
+    animation: subir .6s ease forwards, arbolRespira 3.8s ease-in-out infinite;
+    animation-delay: calc(var(--i,0) * 80ms), calc(var(--i,0) * 80ms + .6s);
+  }
+  .btn-arbol::before {    /* pétalos dorados */
+    background-image:
+      radial-gradient(2.4px 2.4px at 20% 25%, #ffd98a, transparent 70%),
+      radial-gradient(2px 2px at 65% 60%, #ffd98a, transparent 70%),
+      radial-gradient(2.4px 2.4px at 90% 15%, #ffd98a, transparent 70%);
+    background-size: 120px 50px;
+    animation: petaloCae 4.2s linear infinite;
+  }
+  .btn-arbol::after {     /* pétalos rosados */
+    background-image:
+      radial-gradient(2px 2px at 40% 45%, #ffb3cf, transparent 70%),
+      radial-gradient(2.2px 2.2px at 80% 75%, #ffb3cf, transparent 70%),
+      radial-gradient(1.8px 1.8px at 10% 70%, #ffb3cf, transparent 70%);
+    background-size: 95px 44px;
+    animation: petaloCae 3.1s linear infinite;
+  }
+  .btn-arbol .ico { transform-origin: 50% 90%; animation: arbolMece 3.4s ease-in-out infinite; }
+  .btn-arbol:hover, .btn-arbol:active { text-shadow: none; }
+
+  @keyframes nieveCae  { to { background-position: -12px 46px; } }
+  @keyframes copoGira  { to { transform: rotate(360deg); } }
+  @keyframes petaloCae { from { background-position: 0 0; } to { background-position: 16px 50px; } }
+  @keyframes arbolMece { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg) scale(1.08); } }
+  @keyframes esferaRespira {
+    0%, 100% { box-shadow: 0 0 14px rgba(255,255,255,.4), inset 0 0 12px rgba(255,255,255,.12); }
+    50%      { box-shadow: 0 0 30px rgba(255,255,255,.85), 0 0 56px rgba(190,225,255,.45), inset 0 0 20px rgba(255,255,255,.22); }
+  }
+  @keyframes arbolRespira {
+    0%, 100% { box-shadow: 0 0 14px rgba(124,227,139,.4), inset 0 0 12px rgba(124,227,139,.1); }
+    50%      { box-shadow: 0 0 30px rgba(124,227,139,.85), 0 0 54px rgba(255,217,138,.35), inset 0 0 20px rgba(124,227,139,.2); }
+  }
    
 </style>
 </head>
@@ -224,7 +304,8 @@ p{margin:0;font-size:clamp(1rem,4vw,1.2rem);line-height:1.65;color:var(--rojo-su
       <a href="secreto_universo.html" class="btn-destino" style="--c:#FFF8E7">🌌 Universo Secreto</a>
       <a href="flores_amarillas.html" class="btn-destino" style="--c:#ffdb58">🌻 Jardín Secreto</a>
       <a href="graduacion.html" class="btn-destino btn-graduacion" style="--c:#00e5ff">🎓 Sorpresa de Graduación ✨</a>
-      <a href="esfera.html" class="btn-destino" style="--c:#00BFFF">Esfera de Nieve</a>
+      <a href="esfera.html" class="btn-destino btn-esfera" style="--c:#ffffff"><span class="ico">❄️</span> Esfera de Nieve</a>
+      <a href="arbol.html" class="btn-destino btn-arbol" style="--c:#7ce38b"><span class="ico">🌳</span> Nuestro Árbol</a>
 
       <a href="index.html" class="btn-destino btn-volver">⬅️ Volver al Inicio</a>
     </div>
