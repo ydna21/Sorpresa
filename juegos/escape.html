@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0612">
+<title>Escape Room: La habitación de los recuerdos 🗝️</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500;1,600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --gold:#ffd98a; --rose:#ff8fb8; --cream:#fff4e0; --glass:rgba(24,12,38,.66); --line:rgba(255,217,138,.36); --serif:'Cormorant Garamond',Georgia,serif; --sans:'Jost',system-ui,sans-serif; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; }
+  body { margin:0; background:#0b0612; color:#fff; font-family:var(--sans); overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-font-smoothing:antialiased; }
+  #lienzo { position:fixed; inset:0; z-index:1; touch-action:none; cursor:grab; }
+  #lienzo canvas { display:block; }
+  #vineta { position:fixed; inset:0; z-index:2; pointer-events:none; background:radial-gradient(ellipse at center, transparent 55%, rgba(8,3,14,.7) 100%); }
+  #flash { position:fixed; inset:0; z-index:90; pointer-events:none; opacity:0; background:radial-gradient(circle,#fff 0%,#ffe9b8 55%,transparent 90%); transition:opacity 2s ease; }
+  #flash.on { opacity:1; transition:opacity .3s ease; }
+
+  .pill { background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  #hud { position:fixed; top:max(10px, env(safe-area-inset-top)); left:10px; right:10px; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:8px; pointer-events:none; }
+  #hud > * { pointer-events:auto; }
+  .ib { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.05rem; color:#fff; text-decoration:none; cursor:pointer; transition:transform .2s; }
+  .ib:active { transform:scale(.92); }
+  #tiempo { padding:8px 18px; border-radius:30px; font:500 1rem var(--sans); letter-spacing:.12em; color:var(--gold); }
+  #hudDer { display:flex; gap:8px; }
+  #prog { position:fixed; top:max(60px, env(safe-area-inset-top) + 50px); left:0; right:0; z-index:9; display:flex; justify-content:center; gap:9px; pointer-events:none; }
+  #prog i { width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,.2); transition:all .6s; }
+  #prog i.ok { background:var(--gold); box-shadow:0 0 12px var(--gold); }
+
+  #inv { position:fixed; left:50%; bottom:max(14px, env(safe-area-inset-bottom) + 8px); transform:translateX(-50%); z-index:10; display:flex; gap:8px; padding:8px 12px; border-radius:20px; min-height:56px; align-items:center; max-width:94vw; }
+  #inv small { color:rgba(255,236,200,.55); font-size:.78rem; letter-spacing:.06em; padding:0 6px; }
+  .item { width:44px; height:44px; border-radius:12px; font-size:1.5rem; display:flex; align-items:center; justify-content:center; cursor:pointer; background:rgba(255,255,255,.08); border:1px solid var(--line); animation:aparece .6s cubic-bezier(.2,.9,.3,1.4); }
+  @keyframes aparece { from { transform:scale(0) rotate(-30deg); } to { transform:none; } }
+  #aviso { position:fixed; left:50%; top:max(104px, env(safe-area-inset-top) + 94px); transform:translate(-50%,-10px); z-index:12; max-width:min(520px,92vw); padding:11px 20px; border-radius:18px; text-align:center; font:300 .95rem/1.5 var(--sans); color:var(--cream); opacity:0; pointer-events:none; transition:opacity .5s, transform .5s; }
+  #aviso.on { opacity:1; transform:translate(-50%,0); }
+  #guia { position:fixed; left:50%; bottom:max(84px, env(safe-area-inset-bottom) + 76px); transform:translateX(-50%); z-index:9; padding:8px 18px; border-radius:30px; font:300 .85rem var(--sans); color:rgba(255,236,200,.85); white-space:nowrap; pointer-events:none; transition:opacity 1.5s; }
+
+  .btn { padding:12px 24px; border-radius:50px; cursor:pointer; font:500 .92rem var(--sans); letter-spacing:.04em; color:var(--gold); text-decoration:none; background:var(--glass); border:1px solid var(--line); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); transition:transform .2s, box-shadow .2s; }
+  .btn:active { transform:scale(.95); }
+  .btn.principal { color:#2a1a00; border:none; background:linear-gradient(135deg,#ffeab0,#ffc15a); box-shadow:0 0 30px rgba(255,193,90,.45); }
+  @media (hover:hover) { .btn:hover, .ib:hover { box-shadow:0 0 24px rgba(255,193,90,.55); transform:scale(1.04); } }
+
+  .capa { position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(8,3,16,.78); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .capa.on { display:flex; animation:entra .45s ease; }
+  @keyframes entra { from { opacity:0; transform:scale(.97); } to { opacity:1; transform:none; } }
+  .caja { position:relative; width:min(520px,100%); max-height:92vh; overflow:auto; padding:26px 22px 22px; text-align:center; border-radius:26px; background:linear-gradient(160deg, rgba(44,22,66,.94), rgba(16,8,30,.96)); border:1px solid var(--line); box-shadow:0 0 80px rgba(255,170,90,.2), inset 0 1px 0 rgba(255,255,255,.12); }
+  .caja h2 { margin:0 0 8px; font:italic 600 clamp(1.7rem,6vw,2.3rem)/1.1 var(--serif); color:var(--gold); text-shadow:0 0 22px rgba(255,170,70,.5); }
+  .caja p { margin:0 0 14px; font-weight:300; line-height:1.65; color:#f3eeff; }
+  .mini { font-size:.88rem; color:rgba(255,236,200,.75) !important; min-height:1.4em; }
+  .cerrar { position:absolute; top:10px; right:10px; width:34px; height:34px; font-size:1rem; }
+  .fila { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .shake { animation:shake .4s; } @keyframes shake { 20%,60% { transform:translateX(-8px); } 40%,80% { transform:translateX(8px); } }
+
+  .teclas { display:flex; gap:9px; justify-content:center; margin:14px 0; }
+  .tecla { width:56px; height:92px; border-radius:12px; border:2px solid var(--c); background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.25)); color:#fff; font:500 .9rem var(--sans); cursor:pointer; transition:all .15s; box-shadow:0 0 10px color-mix(in srgb, var(--c) 40%, transparent); }
+  .tecla.on { background:var(--c); transform:translateY(5px); box-shadow:0 0 30px var(--c); color:#1a0d00; }
+  .estante { display:flex; gap:6px; justify-content:center; align-items:flex-end; height:190px; padding:12px 10px 0; margin:12px 0; border-radius:12px; background:linear-gradient(180deg,#2a170f,#3d2416); border-bottom:10px solid #5a3a22; }
+  .libro { width:46px; border-radius:5px 5px 2px 2px; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:transform .25s, box-shadow .25s; box-shadow:inset -6px 0 10px rgba(0,0,0,.28), inset 3px 0 5px rgba(255,255,255,.18); }
+  .libro span { writing-mode:vertical-rl; transform:rotate(180deg); font:italic 600 .82rem var(--serif); color:rgba(0,0,0,.72); white-space:nowrap; }
+  .libro.sel { transform:translateY(-22px); box-shadow:0 0 22px #fff; }
+  .velas { display:flex; gap:20px; justify-content:center; align-items:flex-end; height:210px; margin:10px 0 14px; }
+  .vela { position:relative; width:30px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; cursor:pointer; }
+  .vela b { width:26px; border-radius:4px 4px 2px 2px; background:linear-gradient(90deg,#d8c8a8,#fff6e0,#d8c8a8); box-shadow:0 0 8px rgba(255,230,180,.25); }
+  .llama { position:absolute; width:14px; height:26px; margin-bottom:2px; border-radius:50% 50% 50% 50% / 60% 60% 40% 40%; background:radial-gradient(ellipse at 50% 70%, #fff6c0 10%, #ffb133 55%, rgba(255,90,0,0) 100%); box-shadow:0 0 24px 8px rgba(255,170,60,.55); opacity:0; transform:scale(0); transition:opacity .4s, transform .4s; animation:parpadea .5s ease-in-out infinite alternate; bottom:calc(var(--h) + 2px); }
+  .vela.on .llama { opacity:1; transform:scale(1); } @keyframes parpadea { to { transform:scale(.88,1.08) translateX(1px); } }
+  .mosaico { display:grid; grid-template-columns:repeat(3,1fr); margin:12px auto; border:4px solid #c9a24a; border-radius:6px; box-shadow:0 0 30px rgba(255,200,110,.3); overflow:hidden; }
+  .ficha { overflow:hidden; cursor:pointer; transition:transform .35s cubic-bezier(.3,1.4,.5,1); outline:1px solid rgba(0,0,0,.35); }
+  .ficha canvas { display:block; width:100%; height:100%; }
+  .mosaico.ok .ficha { outline-color:transparent; }
+  .rueda { display:flex; gap:12px; justify-content:center; margin:14px 0; }
+  .col { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .col button { width:48px; height:34px; border-radius:10px; background:rgba(255,255,255,.1); border:1px solid var(--line); color:var(--gold); font-size:1rem; cursor:pointer; }
+  .col b { width:48px; height:60px; display:flex; align-items:center; justify-content:center; border-radius:10px; font:600 2rem var(--sans); color:#2a1a00; background:linear-gradient(180deg,#ffeab0,#e2aa3c); box-shadow:inset 0 0 10px rgba(0,0,0,.25); }
+  .papel { padding:16px; margin:10px 0; border-radius:8px; background:#f3e6c8; color:#4a3320; font:italic 600 1.25rem var(--serif); box-shadow:0 6px 20px rgba(0,0,0,.4); transform:rotate(-1.5deg); }
+  .papel big { display:block; font-size:2.2rem; letter-spacing:.3em; color:#8a2740; }
+
+  #final .caja { width:min(560px,100%); }
+  #final .carta p { text-align:left; }
+  .polas { display:flex; gap:10px; overflow-x:auto; padding:8px 4px 14px; margin:6px -4px; scroll-snap-type:x mandatory; }
+  .pola { flex:0 0 auto; padding:6px 6px 22px; background:#fff6e4; border-radius:4px; transform:rotate(var(--r)); scroll-snap-align:center; box-shadow:0 4px 18px rgba(0,0,0,.45); }
+  .pola img { display:block; width:128px; height:128px; object-fit:cover; }
+  .firma { font:italic 600 1.6rem var(--serif); color:var(--rose); text-align:right; margin:6px 0 10px; }
+  .corazones { position:fixed; inset:0; z-index:55; pointer-events:none; overflow:hidden; }
+  .corazones i { position:absolute; bottom:-40px; font-style:normal; animation:sube linear forwards; }
+  @keyframes sube { to { transform:translateY(-115vh) rotate(25deg); opacity:0; } }
+</style>
+</head>
+<body>
+
+<audio id="musica" loop preload="auto"><source src="../musica.mp3" type="audio/mpeg"></audio>
+
+<div id="lienzo"></div>
+<div id="vineta"></div>
+<div id="flash"></div>
+
+<div id="hud">
+  <a class="ib pill" href="../juegos.html" title="Salir">⬅️</a>
+  <div id="tiempo" class="pill">00:00</div>
+  <div id="hudDer"><button class="ib pill" id="btnPista" title="Pista">💡</button><button class="ib pill" id="btnSonido" title="Sonido">🔊</button></div>
+</div>
+<div id="prog"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div id="aviso" class="pill"></div>
+<div id="guia" class="pill">Arrastra para mirar alrededor · toca lo que brilla ✨</div>
+<div id="inv" class="pill"><small>Inventario vacío</small></div>
+
+<div class="capa on" id="intro">
+  <div class="caja">
+    <h2>La habitación de los recuerdos 🗝️</h2>
+    <p>Despiertas en un cuarto lleno de recuerdos, iluminado por luces pequeñas y la luna. La puerta no se abre: su cerradura tiene forma de <b>corazón de cristal</b> 💗</p>
+    <p>Mira a tu alrededor, resuelve los acertijos y reúne lo necesario para salir. Los objetos que brillan ✨ guardan un secreto.</p>
+    <p class="mini">Arrastra para girar la vista · Toca los objetos · Usa 💡 si te atoras</p>
+    <button class="btn principal" id="btnEntrar">Entrar 🚪</button>
+  </div>
+</div>
+<div class="capa" id="puzzle"><div class="caja" id="puzzleCaja"></div></div>
+<div class="capa" id="final"><div class="caja" id="finalCaja"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+<script>
+/* ================= PERSONALIZA AQUÍ ================= */
+const CONFIG = {
+  codigo: '1402',                         // combinación del cofre (4 cifras). Idea: el día y mes en que se conocieron o su aniversario (14/02 = 1402)
+  melodia: [0, 2, 4, 3, 2],               // melodía de la caja de música (notas 0 a 4: DO RE MI SOL LA)
+  fotos: '../fotos/foto', maxFotos: 60, respaldo: '../puzzle.jpg',   // sus fotos: ../fotos/foto1.jpg ...
+  carta: [
+    'Si estás leyendo esto, es porque lograste salir… pero lo más lindo es que nunca quise que te fueras de mi lado.',
+    'Cada rincón de esa habitación guarda algo de nosotros: una canción, un color, una luz, una fecha que nunca voy a olvidar.',
+    'Gracias por ser mi hogar. Contigo cualquier lugar es el mejor lugar del mundo. Te amo infinitamente. ❤️'
+  ],
+  firma: '— Andy'
+};
+/* ==================================================== */
+
+const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+const cel = innerWidth < 768 || (matchMedia('(pointer: coarse)').matches && innerWidth < 1100);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rand = (a, b) => a + Math.random() * (b - a);
+const smooth = (k, dt) => 1 - Math.exp(-k * dt);
+const NOTAS = ['DO', 'RE', 'MI', 'SOL', 'LA'], FREQ = [523.25, 587.33, 659.25, 783.99, 880], CTECLAS = ['#ff6b8b', '#ffb347', '#ffe66d', '#6be0a0', '#6bb7ff'];
+const ALT_PX = [70, 122, 42, 98, 140], ALT_3D = [.2, .35, .12, .28, .4];
+const LIBROS = [{ c: '#e0334f', t: 'Rosas de Enero' }, { c: '#ffb71a', t: 'Luz de Girasol' }, { c: '#2fc06b', t: 'Bosque de Ensueño' }, { c: '#2b8bff', t: 'Mar de Estrellas' }, { c: '#9b5cff', t: 'Noche de Lavanda' }];
+
+/* ================= AUDIO ================= */
+let ac, master, silencio = false; const musica = $('musica');
+function initAudio() { if (ac) return; try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination); } catch (e) {} if (ac && ac.state === 'suspended') ac.resume(); }
+function tono(f, dur = .3, tipo = 'sine', vol = .1, delay = 0) { if (!ac || silencio) return; const s = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain(); o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(vol, s + .01); g.gain.exponentialRampToValueAtTime(.0001, s + dur); o.connect(g); g.connect(master); o.start(s); o.stop(s + dur + .05); }
+const sonOk = () => [523, 659, 784, 1047].forEach((f, i) => tono(f, .5, 'triangle', .08, i * .09)), sonError = () => { tono(160, .25, 'sawtooth', .06); tono(120, .3, 'sawtooth', .05, .1); }, sonItem = () => { tono(1047, .3, 'sine', .08); tono(1568, .4, 'sine', .06, .08); }, sonClic = () => tono(420, .06, 'triangle', .05);
+const sonPuerta = () => { for (let i = 0; i < 8; i++) tono(110 + i * 12, .5, 'sawtooth', .03, i * .12); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tono(f, 1.2, 'triangle', .08, 1 + i * .13)); };
+
+/* ================= ESTADO ================= */
+const est = { musica: false, libros: false, velas: false, cuadro: false, cofre: false, puerta: false }, inventario = [], pistasUsadas = [];
+const ITEMS = {
+  llave: { ico: '🗝️', tit: 'Llave dorada', txt: 'Una llave pequeña y brillante, de las que abren cofres antiguos.' },
+  n1: { ico: '📜', tit: 'Papel de los libros', txt: `Un papel doblado: «Las primeras cifras son <b>${CONFIG.codigo.slice(0, 2)}</b> _ _»` },
+  n2: { ico: '📃', tit: 'Papel de las velas', txt: `Escrito con humo: «Las últimas cifras son _ _ <b>${CONFIG.codigo.slice(2)}</b>»` },
+  n3: { ico: '📝', tit: 'Nota del cuadro', txt: '«El corazón que abre la puerta duerme en un cofre. Su llave canta una melodía; su clave está escrita en libros y velas.»' },
+  corazon: { ico: '💗', tit: 'Corazón de cristal', txt: 'Late tibio entre tus manos. Tiene la forma exacta de la cerradura de la puerta.' }
+};
+let jugando = false, t0 = 0, pistas = 0, abierto = false, fin = false, foto = null;
+const tiene = id => inventario.includes(id);
+
+/* ================= ESCENA 3D ================= */
+const renderer = new THREE.WebGLRenderer({ antialias: !cel, powerPreference: 'high-performance' });
+let pr = Math.min(devicePixelRatio, cel ? 1.5 : 2); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); $('lienzo').appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .1, 60); camera.position.set(0, 1.6, 0); camera.rotation.order = 'YXZ'; scene.background = new THREE.Color(0x0b0612); scene.fog = new THREE.Fog(0x0b0612, 7, 16);
+let composer = null; if (!cel) { composer = new THREE.EffectComposer(renderer); composer.addPass(new THREE.RenderPass(scene, camera)); composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .6, .6)); }
+const adit = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+function radial(stops, s = 128) { const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'), r = s / 2, gr = g.createRadialGradient(r, r, 0, r, r, r); stops.forEach(x => gr.addColorStop(x[0], x[1])); g.fillStyle = gr; g.fillRect(0, 0, s, s); return new THREE.CanvasTexture(c); }
+const texGlow = radial([[0, 'rgba(255,255,255,1)'], [.2, 'rgba(255,255,255,.4)'], [.6, 'rgba(255,255,255,.08)'], [1, 'rgba(255,255,255,0)']], 256), texDot = radial([[0, 'rgba(255,255,255,1)'], [.4, 'rgba(255,255,255,.7)'], [1, 'rgba(255,255,255,0)']], 64);
+const glow = (col, s, op) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texGlow, color: col, ...adit, opacity: op })); sp.scale.set(s, s, 1); return sp; };
+function lienzoTex(w, h, fn, rx = 1, ry = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; }
+const Mt = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, metalness: 0, ...o });
+function caja(w, h, d, mat, x, y, z, padre = scene) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); padre.add(m); return m; }
+
+/* Habitación: piso de madera, papel tapiz, techo, alfombra, ventana con luna */
+const texMadera = lienzoTex(256, 256, (g, w, h) => { g.fillStyle = '#5a3a24'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(${i % 2 ? '255,200,140' : '20,8,0'},.09)`; g.fillRect(0, i * 32, w, 32); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, i * 32, w, 2); } for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .1})`; g.fillRect(Math.random() * w, Math.random() * h, 40 * Math.random() + 6, 1); } }, 3, 3);
+const texPapel = lienzoTex(128, 256, (g, w, h) => { g.fillStyle = '#4a2140'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.04)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 16, h); g.fillStyle = 'rgba(255,217,138,.16)'; for (let y = 20; y < h; y += 64) for (let x = 32; x < w; x += 64) { g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 7, y); g.lineTo(x, y + 9); g.lineTo(x - 7, y); g.fill(); } }, 4, 1);
+const matPared = Mt(0xffffff, { map: texPapel, roughness: .95 });
+function plano(w, h, mat, x, y, z, ry = 0, rx = 0) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); scene.add(m); return m; }
+plano(10, 10, Mt(0xffffff, { map: texMadera, roughness: .6 }), 0, 0, 0, 0, -Math.PI / 2); plano(10, 10, Mt(0x1c1026), 0, 3.6, 0, 0, Math.PI / 2);
+plano(10, 3.6, matPared, 0, 1.8, -5); plano(10, 3.6, matPared, 0, 1.8, 5, Math.PI); plano(10, 3.6, matPared, -5, 1.8, 0, Math.PI / 2); plano(10, 3.6, matPared, 5, 1.8, 0, -Math.PI / 2);
+const matZocalo = Mt(0x2a1420); caja(10, .22, .06, matZocalo, 0, .11, -4.97); caja(10, .22, .06, matZocalo, 0, .11, 4.97); caja(.06, .22, 10, matZocalo, -4.97, .11, 0); caja(.06, .22, 10, matZocalo, 4.97, .11, 0);
+const alfombra = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), Mt(0xffffff, { roughness: 1, map: lienzoTex(256, 256, (g, w, h) => { const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#9a2b52'); gr.addColorStop(.7, '#6a1d3e'); gr.addColorStop(1, '#3d1026'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,217,138,.55)'; g.lineWidth = 3; for (let r = 40; r < 128; r += 28) { g.beginPath(); g.arc(128, 128, r, 0, 6.283); g.stroke(); } }) })); alfombra.rotation.x = -Math.PI / 2; alfombra.position.y = .012; scene.add(alfombra);
+const texNoche = lienzoTex(256, 170, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0a1030'); gr.addColorStop(.7, '#2a2a60'); gr.addColorStop(1, '#5a3a6a'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .8})`; g.fillRect(Math.random() * w, Math.random() * h * .7, 1.5, 1.5); } const mg = g.createRadialGradient(180, 46, 2, 180, 46, 40); mg.addColorStop(0, 'rgba(255,250,225,1)'); mg.addColorStop(.25, 'rgba(255,250,225,.9)'); mg.addColorStop(1, 'rgba(255,250,225,0)'); g.fillStyle = mg; g.fillRect(100, 0, 156, 100); g.fillStyle = '#0a0818'; for (let x = 0; x < w; x += 14) g.fillRect(x, h - 20 - Math.random() * 30, 12, 60); g.fillStyle = 'rgba(255,210,120,.8)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * w, h - 8 - Math.random() * 24, 2, 2); });
+plano(2.4, 1.6, new THREE.MeshBasicMaterial({ map: texNoche }), 0, 1.95, 4.96, Math.PI);
+const matMarco = Mt(0x3a2216); [[0, 2.77, 2.6, .12], [0, 1.13, 2.6, .12]].forEach(([x, y, w, h]) => caja(w, h, .12, matMarco, x, y, 4.93)); [[-1.25], [1.25], [0]].forEach(([x]) => caja(.08, 1.7, .12, matMarco, x, 1.95, 4.93)); caja(2.5, .08, .12, matMarco, 0, 1.95, 4.93);
+[[-1.55], [1.55]].forEach(([x]) => caja(.5, 2.5, .12, Mt(0x7a1830, { roughness: 1 }), x, 1.95, 4.88));
+/* Mesa con velas (bajo la ventana) */
+const matMad = Mt(0x6a4228); caja(1.9, .07, .85, matMad, 0, .9, 4.2); [[-.85, -.35], [.85, -.35], [-.85, .35], [.85, .35]].forEach(([x, z]) => caja(.07, .9, .07, matMad, x, .45, 4.2 + z));
+const velas3D = [], llamas = [], matCera = Mt(0xfff0d0, { emissive: 0x3a2a10, emissiveIntensity: .3 });
+ALT_3D.forEach((h, i) => { const x = -.7 + i * .35, v = new THREE.Mesh(new THREE.CylinderGeometry(.035, .038, h, 12), matCera); v.position.set(x, .935 + h / 2, 4.2); scene.add(v); velas3D.push(v); const f = glow(0xffa030, .32, 0); f.position.set(x, .97 + h + .05, 4.2); scene.add(f); llamas.push(f); });
+const luzVelas = new THREE.PointLight(0xff9a4a, 0, 9); luzVelas.position.set(0, 1.5, 4); scene.add(luzVelas);
+/* Escritorio con caja de música y cuadro */
+caja(.9, .06, 1.9, matMad, -4.5, .78, 0); [[-.4, -.85], [-.4, .85], [.4, -.85], [.4, .85]].forEach(([x, z]) => caja(.06, .78, .06, matMad, -4.5 + x, .39, z));
+const cajaMusica = new THREE.Group(); cajaMusica.position.set(-4.5, .81, 0); scene.add(cajaMusica); const matCaoba = Mt(0x5a1f1a, { roughness: .45 }), matOro = Mt(0xffc94d, { roughness: .3, metalness: .8, emissive: 0x4a3000, emissiveIntensity: .5 });
+caja(.34, .16, .5, matCaoba, 0, .08, 0, cajaMusica); caja(.36, .02, .52, matOro, 0, .17, 0, cajaMusica).visible = false; caja(.36, .02, .02, matOro, 0, .05, .26, cajaMusica);
+const tapaMus = new THREE.Group(); tapaMus.position.set(-.17, .16, 0); cajaMusica.add(tapaMus); caja(.34, .03, .5, matCaoba, .17, .015, 0, tapaMus); const corMus = glow(0xff6a9a, .22, .0); corMus.position.set(0, .3, 0); cajaMusica.add(corMus);
+const lampara = new THREE.PointLight(0xffc070, .9, 5); lampara.position.set(-4.3, 1.3, -.7); scene.add(lampara); const bomb = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0 })); bomb.position.copy(lampara.position); scene.add(bomb); const gl = glow(0xffc070, .8, .5); gl.position.copy(lampara.position); scene.add(gl); caja(.05, .5, .05, matOro, -4.3, 1.05, -.7);
+const cuadroG = new THREE.Group(); cuadroG.position.set(-4.93, 2.0, 0); cuadroG.rotation.y = Math.PI / 2; scene.add(cuadroG); const cuadroIn = new THREE.Group(); cuadroG.add(cuadroIn);
+caja(1.5, 1.2, .08, matOro, 0, 0, 0, cuadroIn); const cvCuadro = document.createElement('canvas'); cvCuadro.width = 480; cvCuadro.height = 360; const texCuadro = new THREE.CanvasTexture(cvCuadro); const lienzoCuadro = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1), new THREE.MeshBasicMaterial({ map: texCuadro })); lienzoCuadro.position.z = .05; cuadroIn.add(lienzoCuadro); cuadroIn.rotation.z = .3; const auraCuadro = glow(0xffd070, 2.2, 0); auraCuadro.position.z = .2; cuadroIn.add(auraCuadro);
+/* Estantería */
+const estante3D = new THREE.Group(); scene.add(estante3D); const matEst = Mt(0x3a2216); caja(.06, 2.7, 2.4, matEst, 4.96, 1.35, 0); [-1.2, 1.2].forEach(z => caja(.45, 2.7, .06, matEst, 4.75, 1.35, z)); [.3, .95, 1.6, 2.25, 2.7].forEach(y => caja(.45, .05, 2.4, matEst, 4.75, y, 0));
+const librosEsp = []; (function () { const cols = [0x7a3a3a, 0x3a5a7a, 0x4a6a3a, 0x7a6a3a, 0x5a3a6a, 0x8a5a3a]; [.33, .98, 2.28].forEach(y => { let z = -1.1; while (z < 1.05) { const w = rand(.07, .13), h = rand(.3, .52); caja(.28, h, w, Mt(cols[Math.random() * cols.length | 0]), 4.78, y + .025 + h / 2, z + w / 2); z += w + .01; } }); for (let i = 0; i < 5; i++) { const m = caja(.3, .5, .14, Mt(0xffffff, { emissiveIntensity: .35 }), 4.78, 1.63 + .25, -.4 + i * .2); m.material.emissive = new THREE.Color(0x000000); librosEsp.push(m); } })();
+const auraLibros = glow(0xffd070, 3, 0); auraLibros.position.set(4.6, 1.8, 0); scene.add(auraLibros);
+/* Cofre */
+const cofreG = new THREE.Group(); cofreG.position.set(3.2, 0, -3.4); cofreG.rotation.y = -.5; scene.add(cofreG); const matCofre = Mt(0x6a3a1c);
+caja(1, .5, .6, matCofre, 0, .25, 0, cofreG); [-.35, .35].forEach(x => caja(.06, .52, .62, matOro, x, .26, 0, cofreG)); caja(.12, .14, .04, matOro, 0, .42, .31, cofreG);
+const tapaCofre = new THREE.Group(); tapaCofre.position.set(0, .5, -.3); cofreG.add(tapaCofre); caja(1, .16, .6, matCofre, 0, .08, .3, tapaCofre); [-.35, .35].forEach(x => caja(.06, .18, .62, matOro, x, .08, .3, tapaCofre)); const luzCofre = glow(0xff6a9a, 1.4, 0); luzCofre.position.set(0, .6, 0); cofreG.add(luzCofre);
+/* Puerta con cerradura de corazón */
+const hs = new THREE.Shape(); hs.moveTo(0, -.5); hs.bezierCurveTo(-.9, .1, -.55, .85, 0, .45); hs.bezierCurveTo(.55, .85, .9, .1, 0, -.5);
+const matMarcoP = Mt(0x2a1420); caja(.12, 2.75, .22, matMarcoP, -.9, 1.37, -4.88); caja(.12, 2.75, .22, matMarcoP, .9, 1.37, -4.88); caja(1.92, .14, .22, matMarcoP, 0, 2.77, -4.88);
+const luzTras = new THREE.Mesh(new THREE.PlaneGeometry(1.64, 2.66), new THREE.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0 })); luzTras.position.set(0, 1.35, -4.96); scene.add(luzTras); const rayosPuerta = glow(0xffe8a8, 5, 0); rayosPuerta.position.set(0, 1.4, -4.7); scene.add(rayosPuerta);
+const puertaPivot = new THREE.Group(); puertaPivot.position.set(-.82, 0, -4.9); scene.add(puertaPivot); caja(1.64, 2.66, .1, Mt(0x4a2a1a, { roughness: .6 }), .82, 1.33, 0, puertaPivot);
+const corLock = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: .08, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 3 }), new THREE.MeshStandardMaterial({ color: 0xff4d7a, emissive: 0xff1f5a, emissiveIntensity: .15, roughness: .25, transparent: true, opacity: .85 })); corLock.scale.setScalar(.34); corLock.position.set(.82, 1.5, .07); puertaPivot.add(corLock); const auraPuerta = glow(0xff4d7a, 1.2, .25); auraPuerta.position.set(.82, 1.5, .2); puertaPivot.add(auraPuerta);
+/* Luces de hadas, polvo flotante, iluminación */
+const lucesH = (function () { const pos = [], arco = (x0, z0, x1, z1) => { for (let k = 0; k < 3; k++) for (let i = 0; i <= 16; i++) { const u = i / 16, sag = .3 + k * .1; pos.push(x0 + (x1 - x0) * u, 3.45 - k * .12 - sag * (1 - Math.pow(2 * u - 1, 2)), z0 + (z1 - z0) * u + (k - 1) * .02); } }; arco(-4.9, -4.9, 4.9, -4.9); arco(-4.9, 4.9, 4.9, 4.9); arco(-4.9, -4.9, -4.9, 4.9); arco(4.9, -4.9, 4.9, 4.9); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size: .13, map: texDot, color: 0xffd890, ...adit })); scene.add(p); return p; })();
+const nPolvo = cel ? 60 : 130, polvo = new Float32Array(nPolvo * 3); for (let i = 0; i < nPolvo; i++) polvo.set([rand(-4.5, 4.5), rand(.2, 3.3), rand(-4.5, 4.5)], i * 3); const gP = new THREE.BufferGeometry(); gP.setAttribute('position', new THREE.BufferAttribute(polvo, 3)); scene.add(new THREE.Points(gP, new THREE.PointsMaterial({ size: .05, map: texDot, color: 0xffe9c0, ...adit, opacity: .55 })));
+scene.add(new THREE.AmbientLight(0x9a86b8, .95)); const luzLuna = new THREE.DirectionalLight(0xa8c0ff, .7); luzLuna.position.set(0, 2.5, 8); scene.add(luzLuna); const luzCentro = new THREE.PointLight(0xffb878, .8, 10); luzCentro.position.set(0, 3, 0); scene.add(luzCentro);
+
+/* Objetos interactivos: zona de toque invisible + destello */
+const interact = {}, picks = [];
+function interactivo(id, w, h, d, x, y, z, glowSize) {
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, y, z); hit.userData.id = id; scene.add(hit); picks.push(hit);
+  const g = glow(0xffe08a, glowSize, .6); g.position.set(x, y, z); scene.add(g); interact[id] = { hit, g, base: glowSize, hover: 0 };
+}
+interactivo('musica', .7, .5, .7, -4.5, 1, 0, .55); interactivo('libros', .6, 2.7, 2.4, 4.7, 1.35, 0, .8); interactivo('velas', 1.9, .8, .7, 0, 1.2, 4.2, .6); interactivo('cuadro', .3, 1.4, 1.7, -4.8, 2, 0, .9); interactivo('cofre', 1.3, .8, .9, 3.2, .4, -3.4, .6); interactivo('puerta', 1.8, 2.8, .4, 0, 1.4, -4.8, .8);
+function pintarCuadro() { const g = cvCuadro.getContext('2d'); if (foto) { const w = foto.naturalWidth || foto.width, h = foto.naturalHeight || foto.height, s = Math.max(480 / w, 360 / h); g.drawImage(foto, (480 - w * s) / 2, (360 - h * s) / 2, w * s, h * s); } else { const gr = g.createLinearGradient(0, 0, 480, 360); gr.addColorStop(0, '#ff9ec4'); gr.addColorStop(1, '#7a4cff'); g.fillStyle = gr; g.fillRect(0, 0, 480, 360); g.font = '70px Arial'; g.textAlign = 'center'; g.fillText('💖', 240, 190); } texCuadro.needsUpdate = true; }
+function actualizarLibros3D() { librosEsp.forEach((m, i) => m.material.color.set(LIBROS[ordenLibros[i]].c)); }
+
+/* ================= FOTOS ================= */
+const probarImg = u => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = u; });
+const usadas = new Set();
+async function fotoAleatoria() { for (let i = 0; i < 16; i++) { const n = 1 + Math.floor(Math.random() * CONFIG.maxFotos); if (usadas.has(n)) continue; for (const ex of ['jpg', 'jpeg', 'png']) { const im = await probarImg(`${CONFIG.fotos}${n}.${ex}`); if (im) { usadas.add(n); return im; } } } return await probarImg(CONFIG.respaldo); }
+function arteRespaldo() { const c = document.createElement('canvas'); c.width = c.height = 600; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 600, 600); gr.addColorStop(0, '#ff9ec4'); gr.addColorStop(1, '#7a4cff'); g.fillStyle = gr; g.fillRect(0, 0, 600, 600); g.font = '120px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('💖', 300, 200); g.font = 'italic 600 64px Georgia'; g.fillStyle = '#fff'; g.fillText('Nuestro', 300, 360); g.fillText('recuerdo', 300, 440); g.font = '60px Arial'; g.fillText('⬆️', 300, 540); return c; }
+(async () => { const im = await fotoAleatoria(); foto = im || arteRespaldo(); pintarCuadro(); })(); pintarCuadro();
+
+/* ================= INTERFAZ ================= */
+let avisoT = 0; function aviso(txt, ms = 3600) { const a = $('aviso'); a.innerHTML = txt; a.classList.add('on'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('on'), ms); }
+function pintarInv() { const c = $('inv'); c.innerHTML = inventario.length ? '' : '<small>Inventario vacío</small>'; inventario.forEach(id => { const b = document.createElement('div'); b.className = 'item'; b.textContent = ITEMS[id].ico; b.title = ITEMS[id].tit; b.addEventListener('click', () => { sonClic(); aviso(`<b>${ITEMS[id].ico} ${ITEMS[id].tit}</b><br>${ITEMS[id].txt}`, 6500); }); c.appendChild(b); }); }
+function dar(id) { if (tiene(id)) return; inventario.push(id); sonItem(); pintarInv(); }
+function progreso() { const v = Object.values(est); [...$('prog').children].forEach((p, i) => p.classList.toggle('ok', v[i])); }
+function resuelto(id) { est[id] = true; progreso(); sonOk(); if (interact[id]) interact[id].g.material.opacity = 0; }
+const cont = () => $('puzzleCaja');
+function abrir(html, init) { cont().innerHTML = `<button class="ib pill cerrar" id="xCerrar">✕</button>${html}`; $('xCerrar').addEventListener('click', cerrar); $('puzzle').classList.add('on'); abierto = true; init && init(); }
+function cerrar() { $('puzzle').classList.remove('on'); abierto = false; }
+const msg = (t, ok) => { const m = $('msg'); if (m) { m.textContent = t; m.style.color = ok ? '#9dffb8' : ''; } };
+const sacudir = () => { cont().classList.remove('shake'); void cont().offsetWidth; cont().classList.add('shake'); sonError(); };
+const papel = (txt, cifras) => `<div class="papel">${txt}<big>${cifras}</big></div>`;
+
+/* ---------- 1. Caja de música ---------- */
+function pMusica() {
+  abrir(`<h2>La caja de música 🎵</h2><p>${est.musica ? 'Ya abriste el compartimento secreto. Su melodía todavía suena…' : 'Escucha la melodía de nuestro vals y repítela con las teclas.'}</p><div class="teclas">${NOTAS.map((n, i) => `<button class="tecla" data-i="${i}" style="--c:${CTECLAS[i]}">${n}</button>`).join('')}</div><div class="fila"><button class="btn" id="oir">▶ Escuchar</button></div><p class="mini" id="msg"></p>`, () => {
+    const teclas = [...cont().querySelectorAll('.tecla')]; let pos = 0, ocupado = false;
+    const luz = i => { teclas[i].classList.add('on'); tono(FREQ[i], .5, 'triangle', .12); setTimeout(() => teclas[i].classList.remove('on'), 320); };
+    const tocar = async () => { ocupado = true; pos = 0; for (const i of CONFIG.melodia) { luz(i); await sleep(640); } ocupado = false; msg('Ahora tú…'); };
+    $('oir').addEventListener('click', () => { initAudio(); if (!ocupado) tocar(); });
+    teclas.forEach(b => b.addEventListener('click', () => {
+      initAudio(); if (ocupado) return; const i = +b.dataset.i; luz(i); if (est.musica) return;
+      if (i === CONFIG.melodia[pos]) { if (++pos === CONFIG.melodia.length) { ganarMusica(); } } else { pos = 0; msg('Esa nota no era… escucha otra vez 🎶'); sacudir(); }
+    }));
+    if (!est.musica) setTimeout(tocar, 700);
+  });
+}
+async function ganarMusica() { msg('¡Es nuestra melodía! 💖', true); await sleep(700); resuelto('musica'); dar('llave'); tapaOb = 1.2; corMus.material.opacity = .8; aviso('🗝️ La caja se abre y revela una <b>llave dorada</b>.', 5000); cerrar(); }
+
+/* ---------- 2. Libros por color ---------- */
+let ordenLibros = [3, 0, 4, 2, 1];
+function pLibros() {
+  abrir(`<h2>La estantería 📚</h2><p>${est.libros ? 'Los libros brillan como un arcoíris.' : 'Una nota entre los libros dice: «Que se vean como el cielo después de la lluvia».'}</p><div class="estante" id="est"></div><p class="mini" id="msg">Toca un libro y luego otro para intercambiarlos.</p>`, () => {
+    let sel = -1; const pintar = () => { $('est').innerHTML = ordenLibros.map((k, p) => `<div class="libro${p === sel ? ' sel' : ''}" data-p="${p}" style="background:${LIBROS[k].c};height:${120 + (k * 11) % 40}px"><span>${LIBROS[k].t}</span></div>`).join(''); [...$('est').children].forEach(el => el.addEventListener('click', () => click(+el.dataset.p))); };
+    const click = p => { initAudio(); if (est.libros) return; sonClic(); if (sel < 0) { sel = p; pintar(); return; } if (sel !== p) { [ordenLibros[sel], ordenLibros[p]] = [ordenLibros[p], ordenLibros[sel]]; actualizarLibros3D(); } sel = -1; pintar(); if (ordenLibros.every((k, i) => k === i)) ganarLibros(); };
+    pintar();
+  });
+}
+async function ganarLibros() { msg('¡Un arcoíris perfecto! 🌈', true); await sleep(900); resuelto('libros'); dar('n1'); auraLibros.material.opacity = 0; cont().insertAdjacentHTML('beforeend', papel('Detrás del último libro había un papel:', CONFIG.codigo.slice(0, 2) + ' _ _')); await sleep(2600); cerrar(); aviso('📜 Encontraste un <b>papel con dos cifras</b>.', 4500); }
+
+/* ---------- 3. Velas ---------- */
+function pVelas() {
+  abrir(`<h2>Las velas 🕯️</h2><p>${est.velas ? 'Las velas arden con calma.' : 'La cera cuenta el tiempo… Que cada llama nazca de la más pequeña a la más alta.'}</p><div class="velas">${ALT_PX.map((h, i) => `<div class="vela${est.velas ? ' on' : ''}" data-i="${i}" style="--h:${h}px"><i class="llama"></i><b style="height:${h}px"></b></div>`).join('')}</div><p class="mini" id="msg"></p>`, () => {
+    const orden = [...ALT_PX.keys()].sort((a, b) => ALT_PX[a] - ALT_PX[b]), velas = [...cont().querySelectorAll('.vela')]; let k = 0;
+    velas.forEach(v => v.addEventListener('click', () => {
+      initAudio(); if (est.velas) return; const i = +v.dataset.i; if (v.classList.contains('on')) return;
+      if (i === orden[k]) { v.classList.add('on'); tono(500 + k * 120, .5, 'sine', .09); if (++k === 5) ganarVelas(); } else { velas.forEach(x => x.classList.remove('on')); k = 0; msg('Las llamas se apagaron… ¡empieza por la más pequeña!'); sacudir(); }
+    }));
+  });
+}
+async function ganarVelas() { msg('Las cinco llamas viven 🔥', true); await sleep(900); resuelto('velas'); dar('n2'); llamas.forEach(f => f.material.opacity = .9); luzVelas.intensity = 1.6; cont().insertAdjacentHTML('beforeend', papel('El humo escribió en el aire:', '_ _ ' + CONFIG.codigo.slice(2))); await sleep(2600); cerrar(); aviso('📃 El humo dibujó <b>dos cifras más</b>.', 4500); }
+
+/* ---------- 4. Cuadro torcido (fotos giradas) ---------- */
+function pCuadro() {
+  const S = Math.min(300, innerWidth * .76 | 0), T = Math.floor(S / 3);
+  abrir(`<h2>El cuadro torcido 🖼️</h2><p>${est.cuadro ? 'El recuerdo quedó derecho.' : 'Las piezas están giradas. Toca cada una hasta que el recuerdo quede derecho.'}</p><div class="mosaico${est.cuadro ? ' ok' : ''}" id="mos" style="width:${T * 3}px;height:${T * 3}px"></div><p class="mini" id="msg"></p>`, () => {
+    const src = document.createElement('canvas'); src.width = src.height = T * 6; const g = src.getContext('2d'); const w = foto.naturalWidth || foto.width, h = foto.naturalHeight || foto.height, s = Math.max(T * 6 / w, T * 6 / h); g.drawImage(foto, (T * 6 - w * s) / 2, (T * 6 - h * s) / 2, w * s, h * s);
+    const ang = Array.from({ length: 9 }, () => est.cuadro ? 0 : 90 * (Math.random() * 4 | 0)); if (!est.cuadro) while (ang.every(a => a % 360 === 0) || ang.filter(a => a % 360).length < 4) ang[Math.random() * 9 | 0] = 90 * (1 + (Math.random() * 3 | 0));
+    const fichas = ang.map((a, i) => { const d = document.createElement('div'); d.className = 'ficha'; d.style.cssText = `width:${T}px;height:${T}px;transform:rotate(${a}deg)`; const c = document.createElement('canvas'); c.width = c.height = T * 2; c.getContext('2d').drawImage(src, (i % 3) * T * 2, ((i / 3) | 0) * T * 2, T * 2, T * 2, 0, 0, T * 2, T * 2); d.appendChild(c); $('mos').appendChild(d);
+      d.addEventListener('click', () => { initAudio(); if (est.cuadro) return; ang[i] += 90; d.style.transform = `rotate(${ang[i]}deg)`; sonClic(); if (ang.every(x => x % 360 === 0)) ganarCuadro(); }); return d; });
+  });
+}
+async function ganarCuadro() { $('mos').classList.add('ok'); msg('¡Qué hermoso recuerdo! 💖', true); await sleep(900); resuelto('cuadro'); dar('n3'); cuadroIn.rotation.z = 0; auraCuadro.material.opacity = .45; cont().insertAdjacentHTML('beforeend', papel('Detrás del cuadro había una nota:', '💌')); cont().insertAdjacentHTML('beforeend', `<p class="mini">${ITEMS.n3.txt}</p>`); await sleep(3600); cerrar(); }
+
+/* ---------- 5. Cofre con llave y combinación ---------- */
+function pCofre() {
+  if (est.cofre) return aviso('El cofre ya está abierto. 💗', 2500);
+  if (!tiene('llave')) { sonError(); return aviso('🔒 El cofre tiene una cerradura dorada. Necesitas <b>una llave</b>.', 4500); }
+  abrir(`<h2>El cofre 🔐</h2><p>La llave gira con suavidad. Ahora falta la combinación de 4 cifras.</p><div class="rueda">${[0, 1, 2, 3].map(i => `<div class="col"><button data-i="${i}" data-d="1">▲</button><b id="d${i}">0</b><button data-i="${i}" data-d="-1">▼</button></div>`).join('')}</div><div class="fila"><button class="btn principal" id="abrirCofre">Abrir</button></div><p class="mini" id="msg"></p>`, () => {
+    const dig = [0, 0, 0, 0]; cont().querySelectorAll('.col button').forEach(b => b.addEventListener('click', () => { initAudio(); const i = +b.dataset.i; dig[i] = (dig[i] + +b.dataset.d + 10) % 10; $('d' + i).textContent = dig[i]; sonClic(); }));
+    $('abrirCofre').addEventListener('click', () => { initAudio(); if (dig.join('') === CONFIG.codigo) ganarCofre(); else { msg('Clic… esa no es la combinación.'); sacudir(); } });
+  });
+}
+let tapaOb = 0, tapaCofreOb = 0;
+async function ganarCofre() { msg('¡Clic! 🔓', true); await sleep(700); resuelto('cofre'); tapaCofreOb = 1.3; luzCofre.material.opacity = .8; dar('corazon'); corLock.material.emissiveIntensity = .9; cerrar(); aviso('💗 Dentro del cofre había un <b>corazón de cristal</b>. ¡Es la llave de la puerta!', 6000); }
+
+/* ---------- 6. Puerta ---------- */
+let puertaOb = 0;
+async function intentarPuerta() {
+  if (est.puerta) return; if (!tiene('corazon')) { sonError(); return aviso('🚪 La cerradura tiene forma de <b>corazón</b>. Aún falta algo para abrirla…', 5000); }
+  est.puerta = true; progreso(); sonPuerta(); aviso('💗 El corazón encaja perfectamente…', 3000); puertaOb = 1.7; await sleep(2600); $('flash').classList.add('on'); await sleep(900); terminar();
+}
+const pista = () => !est.musica ? 'En el escritorio hay una <b>caja de música</b> que brilla. Escucha con atención su melodía 🎵' : !est.libros ? 'En la estantería, los libros de colores quieren verse como un <b>arcoíris</b> 🌈' : !est.velas ? 'En la mesa de la ventana, enciende las velas de la <b>más pequeña a la más alta</b> 🕯️' : !est.cuadro ? 'El <b>cuadro</b> de la pared está torcido: gira las piezas de la foto 🖼️' : !est.cofre ? `El cofre necesita la llave 🗝️ y una combinación de 4 cifras: junta los papeles de libros y velas.` : 'La puerta tiene una cerradura en forma de corazón 💗. Ya tienes lo necesario…';
+$('btnPista').addEventListener('click', () => { initAudio(); if (!jugando) return; pistas++; aviso('💡 ' + pista(), 7000); });
+
+/* ================= FINAL ================= */
+async function terminar() {
+  fin = true; jugando = false; const seg = Math.floor((performance.now() - t0) / 1000), mm = String(Math.floor(seg / 60)).padStart(2, '0'), ss = String(seg % 60).padStart(2, '0');
+  let mejor = +(localStorage.getItem('escapeMejor') || 0); if (!mejor || seg < mejor) { mejor = seg; try { localStorage.setItem('escapeMejor', seg); } catch (e) {} }
+  const fotos = []; for (let i = 0; i < 5; i++) { const im = await fotoAleatoria(); if (im && im.src && !fotos.includes(im.src)) fotos.push(im.src); }
+  $('finalCaja').innerHTML = `<h2>¡Lo lograste, mi amor! 💖</h2><p class="mini">Tiempo: <b>${mm}:${ss}</b> · Pistas usadas: <b>${pistas}</b> · Mejor tiempo: ${String(Math.floor(mejor / 60)).padStart(2, '0')}:${String(mejor % 60).padStart(2, '0')}</p>${fotos.length ? `<div class="polas">${fotos.map(s => `<div class="pola" style="--r:${rand(-4, 4).toFixed(1)}deg"><img src="${s}" alt="Recuerdo"></div>`).join('')}</div>` : ''}<div class="carta">${CONFIG.carta.map(p => `<p>${p}</p>`).join('')}</div><div class="firma">${CONFIG.firma}</div><div class="fila"><button class="btn principal" id="otra">Jugar otra vez</button><a class="btn" href="../juegos.html">Volver a juegos</a></div>`;
+  $('final').classList.add('on'); $('flash').classList.remove('on'); $('otra').addEventListener('click', () => location.reload());
+  const cc = document.createElement('div'); cc.className = 'corazones'; document.body.appendChild(cc); for (let i = 0; i < 28; i++) { const h = document.createElement('i'); h.textContent = ['💖', '💗', '✨', '🌹', '💛'][i % 5]; h.style.cssText = `left:${rand(0, 100)}%;font-size:${rand(18, 38)}px;animation-duration:${rand(4, 8)}s;animation-delay:${rand(0, 3)}s`; cc.appendChild(h); } setTimeout(() => cc.remove(), 13000);
+  [523, 659, 784, 1047, 1319].forEach((f, i) => tono(f, 1.4, 'triangle', .08, i * .15));
+}
+
+/* ================= CONTROL DE LA CÁMARA E INTERACCIÓN ================= */
+let yaw = 0, pitch = 0, vy = 0, vp = 0, down = null, hoverId = null; const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
+const lienzo = renderer.domElement;
+lienzo.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now(), mov: false }; lienzo.setPointerCapture && lienzo.setPointerCapture(e.pointerId); });
+lienzo.addEventListener('pointermove', e => {
+  if (down) { const dx = e.clientX - down.lx, dy = e.clientY - down.ly; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7) down.mov = true; if (down.mov && !abierto) { vy = -dx * .0042; vp = -dy * .0036; yaw += vy; pitch = clamp(pitch + vp, -.6, .6); } down.lx = e.clientX; down.ly = e.clientY; }
+  else if (e.pointerType === 'mouse') { hoverId = golpe(e.clientX, e.clientY); lienzo.style.cursor = hoverId ? 'pointer' : 'grab'; }
+});
+addEventListener('pointerup', e => { if (!down) return; const d = down; down = null; if (!d.mov && performance.now() - d.t < 600 && jugando && !abierto && !fin) tocar(golpe(e.clientX, e.clientY)); });
+function golpe(x, y) { nd.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(nd, camera); const h = ray.intersectObjects(picks, false); return h.length ? h[0].object.userData.id : null; }
+function tocar(id) { if (!id) return; initAudio(); sonClic(); ({ musica: pMusica, libros: pLibros, velas: pVelas, cuadro: pCuadro, cofre: pCofre, puerta: intentarPuerta })[id](); }
+
+/* ================= INICIO, SONIDO Y BUCLE ================= */
+$('btnEntrar').addEventListener('click', () => { initAudio(); musica.volume = .35; musica.play().catch(() => {}); $('intro').classList.remove('on'); jugando = true; t0 = performance.now(); setTimeout(() => $('guia').style.opacity = 0, 9000); });
+$('btnSonido').addEventListener('click', () => { silencio = !silencio; $('btnSonido').textContent = silencio ? '🔇' : '🔊'; musica.muted = silencio; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) musica.pause(); else if (!silencio && jugando) musica.play().catch(() => {}); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight); });
+actualizarLibros3D(); pintarInv(); progreso();
+
+const reloj = new THREE.Clock(); let t = 0, fpsA = 0, fpsN = 0, seg = -1;
+function animar() {
+  requestAnimationFrame(animar); const dt = Math.min(reloj.getDelta(), .05); t += dt; fpsA += dt;
+  if (++fpsN >= 90) { if (fpsA / fpsN > .027 && pr > 1) { pr = Math.max(1, pr - .25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); if (composer) { composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); } } fpsA = fpsN = 0; }
+  if (!down || !down.mov) { yaw += vy * .0; } if (!down) { vy *= Math.exp(-4 * dt); vp *= Math.exp(-4 * dt); yaw += vy * 60 * dt * .7; pitch = clamp(pitch + vp * 60 * dt * .7, -.6, .6); }
+  camera.rotation.set(pitch + Math.sin(t * .5) * .004, yaw + Math.sin(t * .3) * .006, 0);
+  Object.keys(interact).forEach(id => { const o = interact[id], hover = hoverId === id ? 1 : 0; o.hover += (hover - o.hover) * smooth(10, dt); if (!est[id]) o.g.material.opacity = (.35 + .3 * Math.sin(t * 2.4 + o.base * 9) + o.hover * .4) * (jugando && !abierto ? 1 : .3), o.g.scale.setScalar(o.base * (1 + .12 * Math.sin(t * 2.4 + o.base * 9) + o.hover * .3)); });
+  llamas.forEach((f, i) => { if (f.material.opacity > 0) { f.material.opacity = .75 + .2 * Math.sin(t * 9 + i * 2); f.scale.set(.3 + .03 * Math.sin(t * 11 + i), .34 + .05 * Math.sin(t * 8 + i), 1); } });
+  tapaMus.rotation.z += (tapaOb - tapaMus.rotation.z) * smooth(4, dt); tapaCofre.rotation.x += (-tapaCofreOb - tapaCofre.rotation.x) * smooth(4, dt); puertaPivot.rotation.y += (puertaOb - puertaPivot.rotation.y) * smooth(1.4, dt);
+  const ab = puertaPivot.rotation.y / 1.7; luzTras.material.opacity = ab * .95; rayosPuerta.material.opacity = ab * .8; luzCentro.intensity = .8 + ab * 2;
+  corLock.material.emissiveIntensity = (tiene('corazon') ? .7 + .3 * Math.sin(t * 3) : .15) * (1 - ab); auraPuerta.material.opacity = tiene('corazon') ? .5 : .25;
+  lucesH.material.opacity = .8 + .2 * Math.sin(t * 3); for (let i = 0; i < nPolvo; i++) { const p = polvo; p[i * 3 + 1] += dt * .03; p[i * 3] += Math.sin(t * .3 + i) * dt * .02; if (p[i * 3 + 1] > 3.4) p[i * 3 + 1] = .2; } gP.attributes.position.needsUpdate = true;
+  if (jugando) { const s = Math.floor((performance.now() - t0) / 1000); if (s !== seg) { seg = s; $('tiempo').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; } }
+  composer ? composer.render() : renderer.render(scene, camera);
+}
+animar();
+</script>
+</body>
+</html>
